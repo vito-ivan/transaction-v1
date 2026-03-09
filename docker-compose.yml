@@ -1,0 +1,7 @@
+services:
+  app:
+    build: .
+    image: transaction-v1:1.0.0
+    container_name: transaction-v1
+    ports:
+      - "8085:8085"

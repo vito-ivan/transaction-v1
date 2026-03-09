@@ -1,0 +1,366 @@
+openapi: 3.0.3
+info:
+  title: Transaction V1
+  version: 1.0.0
+  description: API for managing bank account transactions
+
+servers:
+  - url: http://localhost:8082
+    description: Local environment
+
+tags:
+  - name: Transactions
+    description: Bank transaction operations
+
+paths:
+  /transactions/deposits:
+    post:
+      tags:
+        - Transactions
+      summary: Register a deposit transaction
+      operationId: createDeposit
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateDepositRequest'
+      responses:
+        '201':
+          description: Deposit registered successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransactionResponse'
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AppException'
+        '404':
+          description: Account not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AppException'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AppException'
+
+  /transactions/withdrawals:
+    post:
+      tags:
+        - Transactions
+      summary: Register a withdrawal transaction
+      operationId: createWithdrawal
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateWithdrawalRequest'
+      responses:
+        '201':
+          description: Withdrawal registered successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransactionResponse'
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AppException'
+        '404':
+          description: Account not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AppException'
+        '409':
+          description: Insufficient balance
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AppException'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AppException'
+
+  /transactions/transfers:
+    post:
+      tags:
+        - Transactions
+      summary: Register a transfer transaction
+      operationId: createTransfer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateTransferRequest'
+      responses:
+        '201':
+          description: Transfer registered successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransferResponse'
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AppException'
+        '404':
+          description: Source or destination account not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AppException'
+        '409':
+          description: Insufficient balance
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AppException'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AppException'
+
+  /transactions:
+    get:
+      tags:
+        - Transactions
+      summary: Get transaction history
+      operationId: getTransactionHistory
+      parameters:
+        - name: accountId
+          in: query
+          required: true
+          description: Account identifier
+          schema:
+            $ref: '#/components/schemas/AccountId'
+        - name: transactionType
+          in: query
+          required: false
+          description: Filter by transaction type
+          schema:
+            $ref: '#/components/schemas/TransactionType'
+      responses:
+        '200':
+          description: Transaction history retrieved successfully
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/TransactionResponse'
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AppException'
+        '404':
+          description: Account not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AppException'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AppException'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  schemas:
+    AccountId:
+      type: string
+      format: uuid
+      example: "550e8400-e29b-41d4-a716-446655440000"
+
+    Currency:
+      type: string
+      enum:
+        - PEN
+        - USD
+      example: PEN
+
+    TransactionType:
+      type: string
+      enum:
+        - DEPOSIT
+        - WITHDRAWAL
+        - TRANSFER
+      example: DEPOSIT
+
+    TransactionStatus:
+      type: string
+      enum:
+        - COMPLETED
+        - FAILED
+      example: COMPLETED
+
+    TrxDescription:
+      type: string
+      minLength: 1
+      maxLength: 100
+      pattern: '^[a-zA-Z0-9 .,-]+$'
+      example: "Cash deposit"
+
+    CreateDepositRequest:
+      type: object
+      required:
+        - accountId
+        - amount
+        - currency
+      properties:
+        accountId:
+          $ref: '#/components/schemas/AccountId'
+        amount:
+          type: number
+          format: decimal
+          minimum: 0.01
+          example: 250.00
+        currency:
+          $ref: '#/components/schemas/Currency'
+        description:
+          $ref: '#/components/schemas/TrxDescription'
+
+    CreateWithdrawalRequest:
+      type: object
+      required:
+        - accountId
+        - amount
+        - currency
+      properties:
+        accountId:
+          $ref: '#/components/schemas/AccountId'
+        amount:
+          type: number
+          format: decimal
+          minimum: 0.01
+          example: 100.00
+        currency:
+          $ref: '#/components/schemas/Currency'
+        description:
+          $ref: '#/components/schemas/TrxDescription'
+
+    CreateTransferRequest:
+      type: object
+      required:
+        - sourceAccountId
+        - destinationAccountId
+        - amount
+        - currency
+      properties:
+        sourceAccountId:
+          allOf:
+            - $ref: '#/components/schemas/AccountId'
+          description: Source account identifier
+          example: "CUST-20001"
+        destinationAccountId:
+          allOf:
+            - $ref: '#/components/schemas/AccountId'
+          description: Destination account identifier
+          example: "CUST-20002"
+        amount:
+          type: number
+          format: decimal
+          minimum: 0.01
+          example: 300.00
+        currency:
+          $ref: '#/components/schemas/Currency'
+        description:
+          $ref: '#/components/schemas/TrxDescription'
+
+    TransactionResponse:
+      type: object
+      properties:
+        transactionId:
+          type: string
+          format: uuid
+          example: "550e8400-e29b-41d4-a716-446655440000"
+        accountId:
+          $ref: '#/components/schemas/AccountId'
+        transactionType:
+          $ref: '#/components/schemas/TransactionType'
+        amount:
+          type: number
+          format: decimal
+          example: 250.00
+        currency:
+          $ref: '#/components/schemas/Currency'
+        description:
+          $ref: '#/components/schemas/TrxDescription'
+        status:
+          $ref: '#/components/schemas/TransactionStatus'
+        createdAt:
+          type: string
+          format: date-time
+          example: "2026-03-07T10:30:00Z"
+
+    TransferResponse:
+      type: object
+      properties:
+        transactionId:
+          type: string
+          format: uuid
+          example: "550e8400-e29b-41d4-a716-446655440000"
+        sourceAccountId:
+          allOf:
+            - $ref: '#/components/schemas/AccountId'
+          example: "CUST-20001"
+        destinationAccountId:
+          allOf:
+            - $ref: '#/components/schemas/AccountId'
+          example: "CUST-20002"
+        transactionType:
+          $ref: '#/components/schemas/TransactionType'
+        amount:
+          type: number
+          format: decimal
+          example: 300.00
+        currency:
+          $ref: '#/components/schemas/Currency'
+        description:
+          $ref: '#/components/schemas/TrxDescription'
+        status:
+          $ref: '#/components/schemas/TransactionStatus'
+        createdAt:
+          type: string
+          format: date-time
+          example: "2026-03-07T10:35:00Z"
+
+    AppException:
+      type: object
+      properties:
+        code:
+          type: string
+          example: "INTERNAL_SERVER_ERROR"
+        message:
+          type: string
+          example: "An unexpected error occurred"
+
+security:
+  - bearerAuth: []
